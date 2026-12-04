@@ -1,0 +1,50 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    name: ${{ matrix.compiler }} / ${{ matrix.sanitizer }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Full build including the Python module and its tests.
+          - { compiler: g++,     sanitizer: none,      python: "ON",  build_type: Release }
+          - { compiler: clang++, sanitizer: none,      python: "ON",  build_type: Release }
+          # Sanitizers are separate builds; the Python module is not built with them.
+          - { compiler: g++,     sanitizer: address,   python: "OFF", build_type: Debug }
+          - { compiler: g++,     sanitizer: thread,    python: "OFF", build_type: Debug }
+          - { compiler: g++,     sanitizer: undefined, python: "OFF", build_type: Debug }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ clang python3-dev python3-pip
+
+      - name: Install pybind11
+        if: matrix.python == 'ON'
+        run: |
+          python3 -m pip install --break-system-packages pybind11
+          echo "PYBIND11_DIR=$(python3 -m pybind11 --cmakedir)" >> "$GITHUB_ENV"
+
+      - name: Configure
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} \
+            -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
+            -DACR_SANITIZER=${{ matrix.sanitizer }} \
+            -DACR_BUILD_PYTHON=${{ matrix.python }} \
+            -DACR_WERROR=ON \
+            -Dpybind11_DIR="${PYBIND11_DIR:-}"
+
+      - name: Build
+        run: cmake --build build -j
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
