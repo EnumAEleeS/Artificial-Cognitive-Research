@@ -1,0 +1,23 @@
+# Build output
+build/
+build-*/
+cmake-build-*/
+*.so
+*.o
+*.a
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+
+# Local configuration and secrets (never commit credentials)
+.env
+*.local
